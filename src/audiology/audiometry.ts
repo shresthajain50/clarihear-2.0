@@ -51,3 +51,15 @@ export class HughsonWestlake {
 
   private finish(th: number) { this.done = true; this.threshold = th; }
 }
+
+/** One frequency/ear run of the procedure. Shared by the UI and the validation harness. */
+export async function measureThreshold(
+  present: (level: number) => Promise<boolean>,
+  maxLevel: number,
+  shouldStop: () => boolean = () => false,
+  start = 30,
+): Promise<HughsonWestlake> {
+  const hw = new HughsonWestlake(maxLevel, start);
+  while (!hw.done && !shouldStop()) hw.record(await present(hw.level));
+  return hw;
+}

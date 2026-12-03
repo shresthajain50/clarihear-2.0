@@ -35,7 +35,8 @@ function fit(p: Profile) {
   const {left, right} = p.thresholds;
   applyAudiogram({left: nalrGains(left), right: nalrGains(right)});
   // Compression follows the worse ear so both ears share one safe setting.
-  setCompressorParams(compressionFor(pta4(left) > pta4(right) ? left : right));
+  const worseLeft = pta4(left) > pta4(right);
+  setCompressorParams(compressionFor(worseLeft ? left : right, worseLeft ? nalrGains(left) : nalrGains(right)));
 }
 
 export default function App() {

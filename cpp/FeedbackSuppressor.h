@@ -77,7 +77,10 @@ private:
     std::array<float, kMaxDelayFrames> _buffer{};
     int   _writeIndex   = 0;
     int   _delaySamples = 240;  // 5ms default
-    bool  _enabled      = true;
+    // Validation fix: default OFF. This 'AFC' is a fixed 5 ms comb filter (x - x[n-240]) that fully
+    // cancels 1 kHz and every 200 Hz multiple; it is not an adaptive feedback canceller and degraded
+    // all audio when enabled (the former default). Headphone use has no acoustic feedback path.
+    bool  _enabled      = false;
 };
 
 } // namespace clarihear

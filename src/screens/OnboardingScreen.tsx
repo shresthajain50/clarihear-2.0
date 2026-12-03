@@ -32,7 +32,7 @@ const SLIDES = [
   {
     emoji:    '⚡',
     title:    'Under 10ms Latency',
-    subtitle: 'No echo, no delay. The mic-to-speaker path is < 10ms — so you hear the world naturally, just clearer.',
+    subtitle: 'No echo, no delay. Low-latency processing — so you hear the world naturally, just clearer.',
     accent:   Colors.success,
   },
 ];

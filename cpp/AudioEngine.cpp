@@ -16,10 +16,12 @@
 
 #include "AudioEngine.h"
 #include <cmath>
+#include <complex>
 #include <cstring>
 #include <algorithm>
 
 namespace clarihear {
+static constexpr float kMaxBandGainDb = 50.f;   // hard ceiling per filter (safety)
 
 // ── AudioEngine constructor ──────────────────────────────────
 // Initialises both stereo channels with the correct sample rate.
@@ -67,8 +69,9 @@ void AudioEngine::setMasterVolume(float linear) noexcept {
 // ============================================================
 void AudioEngine::setEqBandGain(int band, float gainDbLeft, float gainDbRight) noexcept {
     if (band < 0 || band >= kEqBands) return;
-    _left.setEqBandGain(band, gainDbLeft,  kSampleRate);
-    _right.setEqBandGain(band, gainDbRight, kSampleRate);
+    auto cl = [](float v) { return !std::isfinite(v) ? 0.f : v < -20.f ? -20.f : v > kMaxBandGainDb ? kMaxBandGainDb : v; };
+    _left.setEqBandGain(band, cl(gainDbLeft),  kSampleRate);
+    _right.setEqBandGain(band, cl(gainDbRight), kSampleRate);
 }
 
 // ============================================================
@@ -79,12 +82,42 @@ void AudioEngine::setEqBandGain(int band, float gainDbLeft, float gainDbRight) n
 //  has 40 dB HL loss at 4kHz, we apply +40 dB boost at 4kHz.
 //  (The compressor will prevent this from clipping loud sounds.)
 // ============================================================
+// Validation finding: six cascaded Q=0.7 peaking filters overlap heavily, so the
+// measured gain at a band centre exceeded the requested value by ~9 dB on average.
+// solveBandGains() finds per-filter gains whose CASCADED response hits the target
+// gain at each band centre (damped Gauss-Seidel on the exact biquad magnitudes).
+static void solveBandGains(const float* target, float* g) noexcept {
+    float t[kEqBands];
+    for (int i = 0; i < kEqBands; ++i) {
+        float v = target[i];
+        if (!std::isfinite(v)) v = 0.f;
+        t[i] = v < -20.f ? -20.f : v > kMaxBandGainDb ? kMaxBandGainDb : v;
+        g[i] = t[i];
+    }
+    auto magDb = [](const BiquadCoeffs& c, double f) {
+        const double w = 2.0 * 3.14159265358979 * f / AudioEngine::kSampleRate;
+        const std::complex<double> z1 = std::polar(1.0, -w), z2 = std::polar(1.0, -2.0 * w);
+        const auto num = double(c.b0) + double(c.b1) * z1 + double(c.b2) * z2;
+        const auto den = 1.0 + double(c.a1) * z1 + double(c.a2) * z2;
+        return 20.0 * std::log10(std::abs(num) / std::abs(den));
+    };
+    for (int it = 0; it < 80; ++it) {
+        for (int i = 0; i < kEqBands; ++i) {
+            double total = 0.0;
+            for (int j = 0; j < kEqBands; ++j)
+                total += magDb(makeBiquadCoeffs(BiquadType::Peak, AudioEngine::kSampleRate, kEqFrequencies[j], 0.7f, g[j]),
+                               kEqFrequencies[i]);
+            float ng = g[i] + 0.7f * float(t[i] - total);
+            g[i] = ng < -30.f ? -30.f : ng > kMaxBandGainDb ? kMaxBandGainDb : ng;
+        }
+    }
+}
+
 void AudioEngine::applyAudiogram(const float* leftGains,
                                   const float* rightGains) noexcept {
-    for (int i = 0; i < kEqBands; ++i) {
-        if (leftGains)  _left.setEqBandGain(i, leftGains[i],  kSampleRate);
-        if (rightGains) _right.setEqBandGain(i, rightGains[i], kSampleRate);
-    }
+    float g[kEqBands];
+    if (leftGains)  { solveBandGains(leftGains,  g); for (int i = 0; i < kEqBands; ++i) _left.setEqBandGain(i, g[i],  kSampleRate); }
+    if (rightGains) { solveBandGains(rightGains, g); for (int i = 0; i < kEqBands; ++i) _right.setEqBandGain(i, g[i], kSampleRate); }
 }
 
 // ============================================================
@@ -134,6 +167,15 @@ void AudioEngine::setAfcDelayMs(float ms) noexcept {
 //    4. No exceptions
 //    5. No dynamic dispatch (no virtual calls in the hot loop)
 // ============================================================
+// Soft output limiter: linear below 0.8 FS, smooth tanh knee approaching 0.98 FS (never clips).
+static inline float softLimit(float x) noexcept {
+    if (!std::isfinite(x)) return 0.f;
+    const float a = x < 0.f ? -x : x;
+    if (a <= 0.8f) return x;
+    const float y = 0.8f + 0.18f * std::tanh((a - 0.8f) / 0.18f);
+    return x < 0.f ? -y : y;
+}
+
 void AudioEngine::process(const float* __restrict__ inputData,
                                 float* __restrict__ outputData,
                           int numFrames) noexcept {
@@ -146,6 +188,9 @@ void AudioEngine::process(const float* __restrict__ inputData,
         // Deinterleave: input is [L, R, L, R, …]
         float inL = inputData[i * 2 + 0];
         float inR = inputData[i * 2 + 1];
+        // Validation finding: one NaN/Inf permanently poisoned the IIR state. Sanitise input.
+        if (!std::isfinite(inL)) inL = 0.f;
+        if (!std::isfinite(inR)) inR = 0.f;
 
         // Track input peak
         const float absL = inL < 0.f ? -inL : inL;
@@ -163,8 +208,8 @@ void AudioEngine::process(const float* __restrict__ inputData,
         // ── Hard clip safety limiter ──────────────────────────────────
         // Prevents digital clipping if makeup gain is misconfigured.
         // Cheap: no math, just a branch-predictor-friendly compare.
-        outL = outL >  1.f ?  1.f : outL < -1.f ? -1.f : outL;
-        outR = outR >  1.f ?  1.f : outR < -1.f ? -1.f : outR;
+        outL = softLimit(outL);
+        outR = softLimit(outR);
 
         // Reinterleave output
         outputData[i * 2 + 0] = outL;

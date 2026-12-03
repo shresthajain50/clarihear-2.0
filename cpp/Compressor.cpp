@@ -99,7 +99,8 @@ float Compressor::computeGainDb(float inputDb) const noexcept {
         // ── Soft knee zone ──────────────────────────────────────────────
         // Quadratic blend between 1:1 and ratio:1
         const float x = overshoot + halfKnee;
-        gainReductionDb = (ratio - 1.f) * x * x / (2.f * kneeDbl);
+        // Validation fix: was (ratio - 1), a POSITIVE value, i.e. a gain BOOST inside the knee.
+        gainReductionDb = (1.f / ratio - 1.f) * x * x / (2.f * kneeDbl);
     } else if (overshoot >= halfKnee) {
         // ── Above threshold (compressed zone) ───────────────────────────
         // Standard compressor formula: output = threshold + overshoot/ratio

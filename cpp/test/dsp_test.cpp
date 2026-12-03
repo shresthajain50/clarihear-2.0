@@ -214,6 +214,52 @@ void test_engine_hard_clip() {
     EXPECT_TRUE(peak <= 1.0f, "AudioEngine: no sample exceeds ±1.0 (hard clip safety)");
 }
 
+// ── Regression tests added from the validation study (validation/) ──
+static float rmsOf(const std::vector<float>& v, size_t from) {
+    double a = 0; size_t n = 0;
+    for (size_t i = from; i < v.size(); i += 2) { a += double(v[i]) * v[i]; ++n; }
+    return float(std::sqrt(a / n));
+}
+static void test_engine_nan_recovers() {
+    AudioEngine eng; const int N = 48000;
+    std::vector<float> in(N * 2), out(N * 2);
+    for (int i = 0; i < N; ++i) in[i*2] = in[i*2+1] = 0.01f * std::sin(2.f * M_PI * 1000.f * i / 48000.f);
+    in[1000] = std::nanf("");
+    eng.process(in.data(), out.data(), N);
+    bool finite = true; for (float x : out) if (!std::isfinite(x)) finite = false;
+    EXPECT_TRUE(finite, "AudioEngine: NaN input does not poison output");
+}
+static void test_engine_gain_at_band_centre() {
+    AudioEngine eng; float g[6] = {0, 0, 30, 30, 30, 0};
+    eng.applyAudiogram(g, g);
+    CompressorParams cp; cp.thresholdDb = -6.f; cp.ratio = 1.5f; cp.makeupGainDb = 0.f; eng.setCompressorParams(cp);
+    const int N = 48000; std::vector<float> in(N * 2), out(N * 2);
+    for (int i = 0; i < N; ++i) in[i*2] = in[i*2+1] = 0.001f * std::sin(2.f * M_PI * 1000.f * i / 48000.f);
+    eng.process(in.data(), out.data(), N);
+    float gain = 20.f * std::log10(rmsOf(out, 24000) / rmsOf(in, 24000));
+    EXPECT_NEAR(gain, 30.f, 1.0f, "AudioEngine: cascaded gain at 1 kHz matches requested 30 dB (+-1 dB)");
+}
+static void test_engine_extreme_gain_safe() {
+    AudioEngine eng; float g[6] = {999, 999, 999, 999, 999, 999};
+    eng.applyAudiogram(g, g);
+    const int N = 4800; std::vector<float> in(N * 2, 0.5f), out(N * 2);
+    eng.process(in.data(), out.data(), N);
+    bool ok = true; for (float x : out) if (!std::isfinite(x) || std::abs(x) > 1.f) ok = false;
+    EXPECT_TRUE(ok, "AudioEngine: 999 dB gain request stays finite and within +-1.0");
+}
+
+static void test_compressor_knee_never_boosts() {
+    CompressorParams cp; cp.thresholdDb = -45.f; cp.ratio = 2.f; cp.kneeDb = 10.f; cp.makeupGainDb = 0.f;
+    Compressor c(48000.f); c.setParams(cp);
+    float maxGain = -999.f;
+    for (float db = -60.f; db <= -30.f; db += 1.f) {
+        c.reset(); float a = std::pow(10.f, db / 20.f), y = 0.f;
+        for (int i = 0; i < 48000; ++i) { float x = a * std::sin(2.f * M_PI * 1000.f * i / 48000.f); y = c.process(x); }
+        maxGain = std::max(maxGain, c.currentGainDb());
+    }
+    EXPECT_TRUE(maxGain <= 0.05f, "Compressor: gain never exceeds 0 dB (knee zone does not boost)");
+}
+
 // ── main ──────────────────────────────────────────────────────
 int main() {
     printf("=== ClariHear DSP Unit Tests ===\n\n");
@@ -225,6 +271,10 @@ int main() {
     test_engine_no_crash();
     test_engine_silence_in_silence_out();
     test_engine_hard_clip();
+    test_compressor_knee_never_boosts();
+    test_engine_nan_recovers();
+    test_engine_gain_at_band_centre();
+    test_engine_extreme_gain_safe();
 
     printf("\n%d passed, %d failed.\n", gPassed, gFailed);
     return gFailed > 0 ? 1 : 0;

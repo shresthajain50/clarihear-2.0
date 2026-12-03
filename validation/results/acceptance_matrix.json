@@ -1,0 +1,80 @@
+[
+ {
+  "criterion": "Deterministic simulated threshold MAE <= 5 dB",
+  "measured": "0.00 dB (synthetic), 0.00 dB (NHANES)",
+  "status": "PASS",
+  "limitation": "Simulation only; transducer calibration not modelled"
+ },
+ {
+  "criterion": "Deterministic thresholds within +/-5 dB >= 95%",
+  "measured": "100.0%",
+  "status": "PASS",
+  "limitation": "Simulation only"
+ },
+ {
+  "criterion": "Realistic-patient MAE (informational; bias)",
+  "measured": "MAE 4.93 dB, bias +4.72 dB, 81.0% within 5 dB",
+  "status": "INFO",
+  "limitation": "Depends on assumed patient noise/masking model"
+ },
+ {
+  "criterion": "Digital gain error in passbands <= 1 dB (95th pct)",
+  "measured": "mean 0.18, p95 0.52, max 8.30 dB; 95.6% within 1 dB (baseline mean 9.40 dB)",
+  "status": "PASS",
+  "limitation": "Max error occurs at extreme multi-band 45 dB prescriptions (filter-gain ceiling)"
+ },
+ {
+  "criterion": "Digital clipping: zero clipped samples",
+  "measured": "0.00% clipped, peak 0.980 FS (baseline 84.4%)",
+  "status": "PASS",
+  "limitation": "Digital peak limiting only; not acoustic output safety"
+ },
+ {
+  "criterion": "Linear-region THD < 1%",
+  "measured": "0.00003% (1 kHz, -60 dBFS)",
+  "status": "PASS",
+  "limitation": "Single test frequency/level"
+ },
+ {
+  "criterion": "End-to-end acoustic latency < 10 ms",
+  "measured": "Algorithmic delay of DSP chain: ~1 samples (0.02 ms) from impulse test; microphone-to-ear latency not measurable without hardware",
+  "status": "NOT TESTED",
+  "limitation": "Needs loopback measurement on device; iOS buffer/hardware latency excluded"
+ },
+ {
+  "criterion": "No unintended L/R channel mixing",
+  "measured": "209 dB separation (left-only input)",
+  "status": "PASS",
+  "limitation": "Digital path only"
+ },
+ {
+  "criterion": "Failure handling: no uncontrolled amplification / NaN",
+  "measured": "NaN->0.0% non-finite, 999 dB gain peak 0.98 (baseline NaN->97.9%)",
+  "status": "PASS",
+  "limitation": "Software only; device disconnect, Bluetooth drop, mic loss NOT TESTED"
+ },
+ {
+  "criterion": "Test reproducibility (same seed)",
+  "measured": "deterministic: identical output by construction (seeded PRNG); different seeds: 92.0% of thresholds within 5 dB",
+  "status": "PASS",
+  "limitation": "Simulated patient only"
+ },
+ {
+  "criterion": "Speech intelligibility (HASPI) improves over unassisted",
+  "measured": "corrected app - unassisted: +0.059 [+0.046, +0.073] (95% bootstrap CI); vs reference NAL-R -0.029 [-0.037, -0.021]",
+  "status": "PASS",
+  "limitation": "Model-based predictor, 8 LibriSpeech speakers, synthetic noise"
+ },
+ {
+  "criterion": "Acoustic calibration (dB HL accuracy)",
+  "measured": "Unverified: assumes 90 dB SPL @ 0 dBFS, 50% volume. +/-10 dB calibration error => 9.9 dB MAE",
+  "status": "NOT TESTED",
+  "limitation": "Requires coupler/artificial-ear measurement per transducer"
+ },
+ {
+  "criterion": "Voice-trained ML model",
+  "measured": "App contains no ML model (verified by source search)",
+  "status": "N/A",
+  "limitation": "Voice training is unnecessary for the implemented DSP"
+ }
+]

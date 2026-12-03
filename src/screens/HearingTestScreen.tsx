@@ -2,7 +2,7 @@ import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, SafeAreaView, StyleSheet, Text, View} from 'react-native';
 import {Colors, Fonts, Radius, Spacing} from '../theme';
 import {FREQS, Six, hlToDbfs, maxHL} from '../audiology/standards';
-import {HughsonWestlake} from '../audiology/audiometry';
+import {measureThreshold} from '../audiology/audiometry';
 import {playTone, stopTone} from '../native/device';
 import type {Profile} from '../audiology/types';
 
@@ -80,10 +80,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
       const fi = ORDER[k];
       setStep(k);
       const ch = CHANNEL[ear];
-      const hw = new HughsonWestlake(maxHL(fi), 30); // ASHA: familiarise/start at 30 dB HL
-      while (!hw.done && !cancelled.current) {
-                hw.record(await present(fi, hw.level, ch, false));
-      }
+      const hw = await measureThreshold(h => present(fi, h, ch, false), maxHL(fi), () => cancelled.current);
       if (cancelled.current) return;
       const arr = results.current[ear];
       if (false) { // 1 kHz retest: keep the lower value, log disagreement
