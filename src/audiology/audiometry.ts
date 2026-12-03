@@ -16,8 +16,8 @@ export class HughsonWestlake {
   private everHeard = false;
   private misses = 0;
   private counts: Record<number, number> = {};
-  constructor(private readonly maxLevel: number) {
-    this.level = Math.min(40, maxLevel);
+  constructor(private readonly maxLevel: number, start = 40) {
+    this.level = Math.min(start, maxLevel);
   }
 
   record(heard: boolean) {
