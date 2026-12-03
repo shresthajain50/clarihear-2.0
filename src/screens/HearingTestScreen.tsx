@@ -7,7 +7,8 @@ import {playTone, stopTone} from '../native/device';
 import type {Profile} from '../audiology/types';
 
 // ASHA 2005 order: 1k, 2k, 4k, 8k, 1k retest, 500, 250 Hz.
-const ORDER = [2, 3, 4, 5, 1, 0]; // retest dropped for speed
+const ORDER = [2, 3, 4, 5, 1, 0, 2]; // last entry = 1 kHz retest (ASHA 2005)
+const CATCH_P = 0.12, CATCH_MAX = 3; // silent catch trials per ear
 const EARS = ['right', 'left'] as const;
 const TONE_MS = 1000; // ISO 8253-1 minimum
 const CHANNEL = {right: 1, left: 0} as const; // native: 0 = left channel, 1 = right
@@ -24,11 +25,11 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   const [step, setStep] = useState(0);
   const [pressed, setPressed] = useState(false);
   const [noPressed, setNoPressed] = useState(false);
-  const [playing, setPlaying] = useState(false);
   const phase = useRef<Phase>('idle');
   const heard = useRef(false);
   const noHear = useRef(false);
   const falsePos = useRef(0);
+  const catches = useRef(0);
   const cancelled = useRef(false);
   const results = useRef({
     left: [0, 0, 0, 0, 0, 0] as Six, right: [0, 0, 0, 0, 0, 0] as Six,
@@ -50,6 +51,11 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   };
 
   const present = useCallback(async (fi: number, hl: number, ear: 0 | 1, isCatch: boolean) => {
+    if (!isCatch && catches.current < CATCH_MAX && Math.random() < CATCH_P) {
+      catches.current++;
+      await present(fi, hl, ear, true);
+      if (cancelled.current) return false;
+    }
     heard.current = false;
     noHear.current = false;
     phase.current = 'wait';
@@ -63,9 +69,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
     if (isCatch) await sleep(TONE_MS);
     else {
       await playTone(FREQS[fi], hlToDbfs(hl, fi), ear, TONE_MS);
-      setPlaying(true);
       await sleep(TONE_MS);
-      setPlaying(false);
     }
     phase.current = 'resp';
     for (let t = 0; t < 600 && !heard.current && !noHear.current; t += 50) await sleep(50);
@@ -76,14 +80,17 @@ export default function HearingTestScreen({onComplete, onCancel}: {
 
   const runEar = useCallback(async (e: number) => {
     const ear = EARS[e];
+    catches.current = 0;
     for (let k = 0; k < ORDER.length; k++) {
       const fi = ORDER[k];
       setStep(k);
       const ch = CHANNEL[ear];
-      const hw = await measureThreshold(h => present(fi, h, ch, false), maxHL(fi), () => cancelled.current);
+      const isRetest = k === ORDER.length - 1;
+      const start = isRetest ? Math.min(maxHL(fi), results.current[ear][fi] + 10) : 30;
+      const hw = await measureThreshold(h => present(fi, h, ch, false), maxHL(fi), () => cancelled.current, start);
       if (cancelled.current) return;
       const arr = results.current[ear];
-      if (false) { // 1 kHz retest: keep the lower value, log disagreement
+      if (isRetest) { // 1 kHz retest: keep the lower value, log disagreement
         results.current.retest = Math.max(results.current.retest, Math.abs(arr[2] - hw.threshold));
         arr[2] = Math.min(arr[2], hw.threshold);
       } else {
@@ -135,10 +142,6 @@ export default function HearingTestScreen({onComplete, onCancel}: {
         </View>
       </View>
       <View style={s.center}>
-        <View style={[s.ind, playing && {backgroundColor: col + '30', borderColor: col}]}>
-          <View style={[s.indDot, playing && {backgroundColor: col}]} />
-          <Text style={[s.indT, playing && {color: col}]}>{playing ? 'Beep playing' : 'No beep'}</Text>
-        </View>
         <Pressable onPressIn={onPress} style={[s.big, {borderColor: col}, pressed && {backgroundColor: col + '40', transform: [{scale: 0.96}]}]}>
           <Text style={s.bigT}>I hear it</Text>
         </Pressable>

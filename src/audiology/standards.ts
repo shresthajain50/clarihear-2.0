@@ -19,14 +19,21 @@ export const RETSPL: Six = [14, 5.5, 0, 3, 5.5, 0];
  */
 export const REF_SPL_AT_0DBFS = 90;
 export const TEST_VOLUME = 0.5;
+/**
+ * Per-frequency calibration correction (dB) for the recommended earphones, measured with a
+ * coupler/ear simulator (see validation/CALIBRATION.md): measured SPL at 0 dBFS minus
+ * REF_SPL_AT_0DBFS. All zeros = uncalibrated (assumed) output.
+ */
+export const CAL_DB: Six = [0, 0, 0, 0, 0, 0];
+const ref = (fi: number) => REF_SPL_AT_0DBFS + CAL_DB[fi];
 
 export const MIN_HL = -10;
 /** Safety ceiling: never present above 80 dB HL (or full scale). */
 export const maxHL = (fi: number) =>
-  Math.min(80, Math.floor((REF_SPL_AT_0DBFS - RETSPL[fi]) / 5) * 5);
+  Math.min(80, Math.floor((ref(fi) - RETSPL[fi]) / 5) * 5);
 
 export const hlToDbfs = (hl: number, fi: number) =>
-  Math.min(0, hl + RETSPL[fi] - REF_SPL_AT_0DBFS);
+  Math.min(0, hl + RETSPL[fi] - ref(fi));
 
 /** Pure-tone average of 0.5, 1, 2, 4 kHz (WHO 2021 definition). */
 export const pta4 = (t: Six) => (t[1] + t[2] + t[3] + t[4]) / 4;

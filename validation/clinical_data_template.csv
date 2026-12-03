@@ -1,0 +1,7 @@
+id,ear,freq_hz,clinical_db_hl,app_db_hl,app_retest_db_hl
+P01,right,250,15,20,20
+P01,right,500,15,15,20
+P01,right,1000,20,20,20
+P01,right,2000,25,30,25
+P01,right,4000,40,45,45
+P01,right,8000,50,55,60
