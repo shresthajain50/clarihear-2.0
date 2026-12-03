@@ -98,6 +98,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
       <SafeAreaView style={s.root}>
         <View style={s.center}>
           <View style={[s.earDot, {borderColor: col}]}><Text style={[s.earT, {color: col}]}>{earIdx === 0 ? 'R' : 'L'}</Text></View>
+          <Text style={s.step}>EAR {earIdx + 1} OF 2</Text>
           <Text style={s.title}>{earName === 'right' ? 'Right' : 'Left'} ear</Text>
           <Text style={s.sub}>Beeps will play in your {earName} ear only. Tap the big button the moment you hear one — even a very faint one. Don't tap if you hear nothing.</Text>
         </View>
@@ -111,7 +112,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   return (
     <SafeAreaView style={s.root}>
       <View style={s.top}>
-        <Text style={[s.ear, {color: col}]}>{earName.toUpperCase()} EAR</Text>
+        <Text style={[s.ear, {color: col}]}>{earName.toUpperCase()} EAR · {earIdx + 1} OF 2</Text>
         <View style={s.dots}>
           {ORDER.map((_, i) => (
             <View key={i} style={[s.d, i < step && {backgroundColor: col}, i === step && {borderColor: col, borderWidth: 2}]} />
@@ -138,6 +139,7 @@ const s = StyleSheet.create({
   d: {width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.bg3},
   earDot: {width: 96, height: 96, borderRadius: 48, borderWidth: 3, alignItems: 'center', justifyContent: 'center'},
   earT: {fontSize: 40, fontFamily: Fonts.bold},
+  step: {color: Colors.textMuted, fontSize: Fonts.sizes.xs, letterSpacing: 2},
   title: {fontSize: Fonts.sizes.xxl, color: Colors.textPrimary, fontFamily: Fonts.bold},
   sub: {fontSize: Fonts.sizes.base, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22},
   big: {width: 220, height: 220, borderRadius: 110, borderWidth: 3, backgroundColor: Colors.bg2, alignItems: 'center', justifyContent: 'center'},
