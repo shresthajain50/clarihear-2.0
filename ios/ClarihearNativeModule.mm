@@ -67,6 +67,22 @@ RCT_EXPORT_METHOD(stopTone) {
     [_toneEngine stop];
 }
 
+RCT_EXPORT_METHOD(getHeadphoneName:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+    for (AVAudioSessionPortDescription *o in [AVAudioSession sharedInstance].currentRoute.outputs) {
+        NSString *t = o.portType;
+        if ([t isEqualToString:AVAudioSessionPortHeadphones] ||
+            [t isEqualToString:AVAudioSessionPortBluetoothA2DP] ||
+            [t isEqualToString:AVAudioSessionPortBluetoothHFP] ||
+            [t isEqualToString:AVAudioSessionPortBluetoothLE] ||
+            [t isEqualToString:AVAudioSessionPortUSBAudio]) {
+            resolve(o.portName ?: @"Headphones");
+            return;
+        }
+    }
+    resolve([NSNull null]);
+}
+
 RCT_EXPORT_METHOD(getOutputVolume:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
     NSError *err = nil;

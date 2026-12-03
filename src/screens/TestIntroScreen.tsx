@@ -1,19 +1,30 @@
 import React, {useEffect, useState} from 'react';
 import {Pressable, SafeAreaView, StyleSheet, Text, View} from 'react-native';
 import {Colors, Fonts, Radius, Spacing} from '../theme';
-import {getOutputVolume} from '../native/device';
+import {getHeadphoneName, getOutputVolume, playTone} from '../native/device';
 import {TEST_VOLUME} from '../audiology/standards';
 
 export default function TestIntroScreen({onStart, onBack}: {onStart: () => void; onBack?: () => void}) {
   const [vol, setVol] = useState<number | null>(null);
+  const [phones, setPhones] = useState<string | null>(null);
   useEffect(() => {
-    const t = setInterval(() => getOutputVolume().then(setVol).catch(() => {}), 700);
+    const t = setInterval(() => {
+      getOutputVolume().then(setVol).catch(() => {});
+      getHeadphoneName().then(setPhones);
+    }, 700);
+    getHeadphoneName().then(setPhones);
     getOutputVolume().then(setVol).catch(() => {});
     return () => clearInterval(t);
   }, []);
+  const sample = async () => {
+    await playTone(1000, -25, 1, 1000);
+    await new Promise(r => setTimeout(r, 1300));
+    await playTone(1000, -25, 0, 1000);
+  };
   const volOk = vol !== null && Math.abs(vol - TEST_VOLUME) <= 0.07;
+  const ready = volOk && !!phones;
   const items = [
-    ['🎧', 'Wear wired or Bluetooth earbuds/headphones', 'Right earbud in your right ear.'],
+    ['🎧', 'Connect wired or Bluetooth earphones', phones ? `${phones} connected ✓` : 'Not connected. Plug in or pair earphones to continue.'],
     ['🤫', 'Find a quiet room', 'Background noise hides soft tones.'],
     ['🔉', `Set phone volume to 50%`, vol === null ? '' : volOk ? 'Volume is correct ✓' : `Now ${Math.round(vol * 100)}%. Use the volume buttons.`],
   ];
@@ -31,10 +42,11 @@ export default function TestIntroScreen({onStart, onBack}: {onStart: () => void;
             </View>
           </View>
         ))}
+        <Pressable disabled={!phones} onPress={sample} style={[s.sample, !phones && {opacity: 0.35}]}><Text style={s.sampleT}>🔊  Play sample beep (right, then left)</Text></Pressable>
         <Text style={s.fine}>This is a hearing screening, not a medical diagnosis. Phones aren't calibrated audiometers, so results are estimates.</Text>
       </View>
       <View style={s.foot}>
-        <Pressable disabled={!volOk} onPress={onStart} style={[s.btn, !volOk && {opacity: 0.35}]}>
+        <Pressable disabled={!ready} onPress={onStart} style={[s.btn, !ready && {opacity: 0.35}]}>
           <Text style={s.btnT}>Begin test</Text>
         </Pressable>
         {onBack && <Pressable onPress={onBack}><Text style={s.link}>Cancel</Text></Pressable>}
@@ -51,6 +63,8 @@ const s = StyleSheet.create({
   emoji: {fontSize: 28},
   rt: {fontSize: Fonts.sizes.base, color: Colors.textPrimary, fontFamily: Fonts.medium},
   rd: {fontSize: Fonts.sizes.sm, color: Colors.textSecondary, marginTop: 2},
+  sample: {borderWidth: 1, borderColor: Colors.primary, padding: Spacing.md, borderRadius: Radius.pill, alignItems: 'center'},
+  sampleT: {color: Colors.primary, fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium},
   fine: {fontSize: Fonts.sizes.xs, color: Colors.textMuted, lineHeight: 16},
   foot: {padding: Spacing.lg, gap: Spacing.md, alignItems: 'center'},
   btn: {alignSelf: 'stretch', backgroundColor: Colors.primary, padding: Spacing.md, borderRadius: Radius.pill, alignItems: 'center'},
