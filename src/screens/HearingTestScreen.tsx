@@ -23,6 +23,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   const [earIdx, setEarIdx] = useState(0);
   const [step, setStep] = useState(0);
   const [pressed, setPressed] = useState(false);
+  const [noPressed, setNoPressed] = useState(false);
   const phase = useRef<Phase>('idle');
   const heard = useRef(false);
   const noHear = useRef(false);
@@ -43,6 +44,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
 
   const onNoHear = () => {
     // "I don't hear it": ends this trial's response window early as a miss.
+    setNoPressed(true); setTimeout(() => setNoPressed(false), 250);
     if (!heard.current) noHear.current = true;
   };
 
@@ -50,7 +52,10 @@ export default function HearingTestScreen({onComplete, onCancel}: {
     heard.current = false;
     noHear.current = false;
     phase.current = 'wait';
-    await sleep(rnd(1000, 3000));       // randomised interval (ISO 8253-1)
+    // randomised interval (ISO 8253-1); 'I don't hear it' skips ahead to the next beep
+    const gap = rnd(1000, 3000);
+    for (let t = 0; t < gap && !noHear.current; t += 50) await sleep(50);
+    if (noHear.current) await sleep(300);
     if (cancelled.current) return false;
     heard.current = false;
     phase.current = 'tone';
@@ -131,7 +136,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
         <Pressable onPressIn={onPress} style={[s.big, {borderColor: col}, pressed && {backgroundColor: col + '40', transform: [{scale: 0.96}]}]}>
           <Text style={s.bigT}>I hear it</Text>
         </Pressable>
-        <Pressable onPressIn={onNoHear} style={s.no}>
+        <Pressable onPressIn={onNoHear} style={[s.no, noPressed && {backgroundColor: Colors.bg3, transform: [{scale: 0.97}]}]}>
           <Text style={s.noT}>I don't hear it</Text>
         </Pressable>
         <Text style={s.hint}>Tap when you hear a beep, even a faint one</Text>
