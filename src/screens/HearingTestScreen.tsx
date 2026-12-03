@@ -6,10 +6,10 @@ import {HughsonWestlake} from '../audiology/audiometry';
 import {playTone, stopTone} from '../native/device';
 import type {Profile} from '../audiology/types';
 
-// WHO grading frequencies, 1k first: 1k, 2k, 4k, 500 Hz. 250 / 8 kHz are estimated from 500 / 4k.
-const ORDER = [2, 3, 4, 1];
+// ASHA 2005 order: 1k, 2k, 4k, 8k, 1k retest, 500, 250 Hz.
+const ORDER = [2, 3, 4, 5, 2, 1, 0];
 const EARS = ['right', 'left'] as const;
-const TONE_MS = 1000;
+const TONE_MS = 1500; // ISO 8253-1: 1-2 s
 const CHANNEL = {right: 1, left: 0} as const; // native: 0 = left channel, 1 = right
 type Phase = 'idle' | 'wait' | 'tone' | 'resp';
 
@@ -43,14 +43,14 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   const present = useCallback(async (fi: number, hl: number, ear: 0 | 1, isCatch: boolean) => {
     heard.current = false;
     phase.current = 'wait';
-    await sleep(rnd(800, 1600));        // randomised interval
+    await sleep(rnd(1000, 3000));       // randomised interval (ISO 8253-1)
     if (cancelled.current) return false;
     heard.current = false;
     phase.current = 'tone';
     if (isCatch) await sleep(TONE_MS);
     else { await playTone(FREQS[fi], hlToDbfs(hl, fi), ear, TONE_MS); await sleep(TONE_MS); }
     phase.current = 'resp';
-    await sleep(700);
+    await sleep(1000);
     phase.current = 'wait';
     if (isCatch) { if (heard.current) falsePos.current++; return false; }
     return heard.current;
@@ -62,28 +62,20 @@ export default function HearingTestScreen({onComplete, onCancel}: {
       const fi = ORDER[k];
       setStep(k);
       const ch = CHANNEL[ear];
-      // 1) Quick pass check at 20 dB HL (WHO "normal hearing" limit): heard twice -> done.
-      let threshold = 0, noResp = false;
-      const a = await present(fi, 20, ch, false);
-      const b = a && (await present(fi, 20, ch, false));
-      if (cancelled.current) return;
-      if (a && b) threshold = 20;
-      else {
-        // 2) Otherwise find threshold: modified Hughson-Westlake from 30 dB HL.
-        const hw = new HughsonWestlake(maxHL(fi), 30);
-        while (!hw.done && !cancelled.current) hw.record(await present(fi, hw.level, ch, false));
-        if (cancelled.current) return;
-        threshold = hw.threshold; noResp = hw.noResponse;
+      const hw = new HughsonWestlake(maxHL(fi), 30); // ASHA: familiarise/start at 30 dB HL
+      while (!hw.done && !cancelled.current) {
+        if (hw.trials > 0 && Math.random() < 0.12) await present(fi, 0, ch, true); // catch trial
+        hw.record(await present(fi, hw.level, ch, false));
       }
+      if (cancelled.current) return;
       const arr = results.current[ear];
-      arr[fi] = threshold;
-      (ear === 'left' ? results.current.nrL : results.current.nrR)[fi] = noResp;
-    }
-    {
-      const arr = results.current[ear];
-      const nr = ear === 'left' ? results.current.nrL : results.current.nrR;
-      arr[0] = arr[1]; nr[0] = nr[1]; // 250 Hz estimated from 500 Hz
-      arr[5] = arr[4]; nr[5] = nr[4]; // 8 kHz estimated from 4 kHz
+      if (k === 4) { // 1 kHz retest: keep the lower value, log disagreement
+        results.current.retest = Math.max(results.current.retest, Math.abs(arr[2] - hw.threshold));
+        arr[2] = Math.min(arr[2], hw.threshold);
+      } else {
+        arr[fi] = hw.threshold;
+        (ear === 'left' ? results.current.nrL : results.current.nrR)[fi] = hw.noResponse;
+      }
     }
     phase.current = 'idle';
     if (e === 0) { setEarIdx(1); setStage('intro'); }

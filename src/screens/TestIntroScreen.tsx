@@ -1,8 +1,8 @@
 import React, {useEffect, useState} from 'react';
 import {Pressable, SafeAreaView, StyleSheet, Text, View} from 'react-native';
 import {Colors, Fonts, Radius, Spacing} from '../theme';
-import {getHeadphoneName, getOutputVolume, playTone} from '../native/device';
-import {TEST_VOLUME} from '../audiology/standards';
+import {measureAmbientDb, getHeadphoneName, getOutputVolume, playTone} from '../native/device';
+import {AMBIENT_MAX_DBFS, TEST_VOLUME} from '../audiology/standards';
 
 export default function TestIntroScreen({onStart, onBack}: {onStart: () => void; onBack?: () => void}) {
   const [vol, setVol] = useState<number | null>(null);
@@ -22,6 +22,14 @@ export default function TestIntroScreen({onStart, onBack}: {onStart: () => void;
     await playTone(1000, -25, 0, 1000);
   };
   const volOk = vol !== null && Math.abs(vol - TEST_VOLUME) <= 0.07;
+  const [noisy, setNoisy] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const begin = async () => {
+    setChecking(true);
+    const db = await measureAmbientDb().catch(() => -90);
+    setChecking(false);
+    if (db > AMBIENT_MAX_DBFS) setNoisy(true); else { setNoisy(false); onStart(); }
+  };
   const ready = volOk && !!phones;
   const items = [
     ['🎧', 'Connect wired or Bluetooth earphones', phones ? `${phones} connected ✓` : 'Not connected. Plug in or pair earphones to continue.'],
@@ -32,7 +40,7 @@ export default function TestIntroScreen({onStart, onBack}: {onStart: () => void;
     <SafeAreaView style={s.root}>
       <View style={s.body}>
         <Text style={s.title}>Hearing test</Text>
-        <Text style={s.sub}>About 3 minutes. You'll hear soft beeps in one ear at a time. Tap the button each time you hear one, even if it's very faint.</Text>
+        <Text style={s.sub}>About 8 minutes. You'll hear soft beeps in one ear at a time. Tap the button each time you hear one, even if it's very faint.</Text>
         {items.map(([e, t, d]) => (
           <View key={t} style={s.row}>
             <Text style={s.emoji}>{e}</Text>
@@ -43,11 +51,12 @@ export default function TestIntroScreen({onStart, onBack}: {onStart: () => void;
           </View>
         ))}
         <Pressable disabled={!phones} onPress={sample} style={[s.sample, !phones && {opacity: 0.35}]}><Text style={s.sampleT}>🔊  Play sample beep (right, then left)</Text></Pressable>
+        {noisy && <Text style={[s.rd, {color: Colors.warning}]}>The room is too noisy for an accurate test. Move somewhere quieter and try again.</Text>}
         <Text style={s.fine}>This is a hearing screening, not a medical diagnosis. Phones aren't calibrated audiometers, so results are estimates.</Text>
       </View>
       <View style={s.foot}>
-        <Pressable disabled={!ready} onPress={onStart} style={[s.btn, !ready && {opacity: 0.35}]}>
-          <Text style={s.btnT}>Begin test</Text>
+        <Pressable disabled={!ready || checking} onPress={begin} style={[s.btn, !ready && {opacity: 0.35}]}>
+          <Text style={s.btnT}>{checking ? 'Checking room noise…' : 'Begin test'}</Text>
         </Pressable>
         {onBack && <Pressable onPress={onBack}><Text style={s.link}>Cancel</Text></Pressable>}
       </View>

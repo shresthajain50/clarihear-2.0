@@ -67,6 +67,33 @@ RCT_EXPORT_METHOD(stopTone) {
     [_toneEngine stop];
 }
 
+// Average mic level (dBFS) over ~1.5 s, used to verify the room is quiet before testing.
+RCT_EXPORT_METHOD(measureAmbientDb:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+    NSError *err = nil;
+    AVAudioSession *ses = [AVAudioSession sharedInstance];
+    [ses setCategory:AVAudioSessionCategoryPlayAndRecord error:&err];
+    [ses setActive:YES error:&err];
+    NSURL *url = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"amb.caf"]];
+    NSDictionary *set = @{AVFormatIDKey: @(kAudioFormatAppleIMA4), AVSampleRateKey: @44100, AVNumberOfChannelsKey: @1};
+    AVAudioRecorder *rec = [[AVAudioRecorder alloc] initWithURL:url settings:set error:&err];
+    if (!rec) { reject(@"MIC_FAILED", err.localizedDescription, err); return; }
+    rec.meteringEnabled = YES;
+    [rec record];
+    __block float sum = 0; __block int n = 0;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSTimer *t = [NSTimer scheduledTimerWithTimeInterval:0.1 repeats:YES block:^(NSTimer *tm) {
+            [rec updateMeters]; sum += [rec averagePowerForChannel:0]; n++;
+            if (n >= 15) {
+                [tm invalidate]; [rec stop];
+                [ses setCategory:AVAudioSessionCategoryPlayback error:nil];
+                resolve(@(sum / n));
+            }
+        }];
+        (void)t;
+    });
+}
+
 RCT_EXPORT_METHOD(getHeadphoneName:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject) {
     for (AVAudioSessionPortDescription *o in [AVAudioSession sharedInstance].currentRoute.outputs) {

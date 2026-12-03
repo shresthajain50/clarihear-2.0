@@ -49,9 +49,12 @@ export function clinicalFlags(t: Thresholds, falsePositives: number, retestDiff:
   // Interaural asymmetry: >=15 dB PTA difference warrants medical referral.
   const asymmetry = Math.abs(pta4(t.left) - pta4(t.right)) >= 15;
   if (asymmetry) notes.push('Your ears differ by 15 dB or more. Please have an ENT/audiologist check this.');
-  const unreliable = falsePositives >= 3 || retestDiff > 10;
+  const unreliable = falsePositives >= 3 || retestDiff > 5;
   if (unreliable) notes.push('Responses were inconsistent. Retake the test in a quieter place.');
   if (pta4(t.left) >= 20 || pta4(t.right) >= 20)
     notes.push('Screening only. Confirm with a licensed audiologist before relying on amplification.');
   return {asymmetry, unreliable, notes};
 }
+
+/** Mic-based room check (iPhone mic, uncalibrated): above this average level the room is too noisy (ISO 8253-1 requires a quiet room). */
+export const AMBIENT_MAX_DBFS = -50;

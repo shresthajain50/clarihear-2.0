@@ -31,3 +31,4 @@ export async function loadJSON<T>(key: string): Promise<T | null> {
 export const getHeadphoneName = async (): Promise<string | null> => {
   try { return (await N?.getHeadphoneName?.()) ?? null; } catch { return null; }
 };
+export const measureAmbientDb = (): Promise<number> => N?.measureAmbientDb?.() ?? Promise.resolve(-90);
