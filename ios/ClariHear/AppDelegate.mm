@@ -32,6 +32,11 @@
     ClarihearJSI_install(bridge);
 }
 
+- (NSURL *)bundleURL
+{
+    return [self sourceURLForBridge:nil];
+}
+
 - (NSURL *)sourceURLForBridge:(RCTBridge *)bridge
 {
 #if DEBUG
