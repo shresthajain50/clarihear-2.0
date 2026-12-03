@@ -29,14 +29,14 @@ export default function PowerButton({on, loading = false, onPress, size = 88}: P
     if (on) {
       Animated.loop(
         Animated.sequence([
-          Animated.timing(pulse, {toValue: 1.12, duration: 900, useNativeDriver: true}),
-          Animated.timing(pulse, {toValue: 1.0,  duration: 900, useNativeDriver: true}),
+          Animated.timing(pulse, {toValue: 1.12, duration: 900, useNativeDriver: false}),
+          Animated.timing(pulse, {toValue: 1.0,  duration: 900, useNativeDriver: false}),
         ]),
       ).start();
       Animated.timing(glow, {toValue: 1, duration: 400, useNativeDriver: false}).start();
     } else {
       pulse.stopAnimation();
-      Animated.timing(pulse, {toValue: 1, duration: 200, useNativeDriver: true}).start();
+      Animated.timing(pulse, {toValue: 1, duration: 200, useNativeDriver: false}).start();
       Animated.timing(glow, {toValue: 0, duration: 400, useNativeDriver: false}).start();
     }
   }, [on, glow, pulse]);
@@ -45,7 +45,7 @@ export default function PowerButton({on, loading = false, onPress, size = 88}: P
   useEffect(() => {
     if (loading) {
       Animated.loop(
-        Animated.timing(spin, {toValue: 1, duration: 1000, useNativeDriver: true}),
+        Animated.timing(spin, {toValue: 1, duration: 1000, useNativeDriver: false}),
       ).start();
     } else {
       spin.stopAnimation();
