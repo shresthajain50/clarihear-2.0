@@ -16,9 +16,10 @@ Pod::Spec.new do |s|
   s.source           = { :path => '.' }
   # ── Source files ───────────────────────────────────────────────────────────
   # Shared C++ DSP core (platform-independent)
+  s.exclude_files = 'cpp/test/**/*'
   s.source_files = [
-    '../cpp/**/*.{h,cpp}',        # Shared DSP headers + implementations
-    '*.{h,m,mm,cpp}',             # iOS-specific: CoreAudio wrapper + JSI bindings
+    'cpp/**/*.{h,cpp}',        # Shared DSP headers + implementations
+    'ios/*.{h,m,mm,cpp}',             # iOS-specific: CoreAudio wrapper + JSI bindings
   ]
 
   # ── Compiler settings ──────────────────────────────────────────────────────
@@ -29,6 +30,9 @@ Pod::Spec.new do |s|
 
     # React Native JSI headers — resolved by CocoaPods via RN's podspec
     'HEADER_SEARCH_PATHS' => [
+      '$(PODS_ROOT)/Headers/Public/React-Core',
+      '$(PODS_ROOT)/Headers/Private/React-Core',
+      '$(PODS_ROOT)/Headers/Public/React-cxxreact',
       '$(PODS_ROOT)/Headers/Public/React-jsi',
       '$(PODS_ROOT)/Headers/Public/React-callinvoker',
       '$(PODS_ROOT)/Headers/Public/React-runtimescheduler',
@@ -49,6 +53,8 @@ Pod::Spec.new do |s|
   # ── React Native New Architecture dependency ────────────────────────────────
   # These are declared as dependencies on React Native pods installed
   # by the parent app's Podfile.
+  s.dependency 'React-Core'
+  s.dependency 'React-cxxreact'
   s.dependency 'React-jsi'
   s.dependency 'React-callinvoker'
   s.dependency 'ReactCommon/turbomodule/core'

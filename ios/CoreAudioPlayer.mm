@@ -144,7 +144,7 @@ static constexpr int kCoreAudioMaxFrames = 1024;
 
     self.hardwareSampleRate = session.sampleRate;
     os_log_info(kLog, "AVAudioSession ready — sampleRate=%.0f ioBufferDuration=%.4fs",
-                session.sampleRate, session.ioBufferDuration);
+                session.sampleRate, session.IOBufferDuration);
 #endif // TARGET_OS_IOS
 }
 
@@ -214,7 +214,7 @@ static constexpr int kCoreAudioMaxFrames = 1024;
     AVAudioFormat *tapFormat = [inputNode outputFormatForBus:0];
 
     if (!self.tapInstalled) {
-        __weak typeof(self) weakSelf = self;
+        __weak CoreAudioPlayer *weakSelf = self;
         [inputNode installTapOnBus:0
                         bufferSize:256          // ~5.3ms @ 48kHz — actual size set by HW
                             format:tapFormat
@@ -343,7 +343,7 @@ static constexpr int kCoreAudioMaxFrames = 1024;
 
 /// Called when a phone call, Siri, or alarm interrupts the session.
 - (void)_handleInterruption:(NSNotification *)note {
-    AVAudioSessionInterruptionType type =
+    AVAudioSessionInterruptionType type = (AVAudioSessionInterruptionType)
         [note.userInfo[AVAudioSessionInterruptionTypeKey] unsignedIntegerValue];
 
     if (type == AVAudioSessionInterruptionTypeBegan) {
@@ -362,7 +362,7 @@ static constexpr int kCoreAudioMaxFrames = 1024;
 
 /// Called when headphones are plugged/unplugged or Bluetooth switches.
 - (void)_handleRouteChange:(NSNotification *)note {
-    AVAudioSessionRouteChangeReason reason =
+    AVAudioSessionRouteChangeReason reason = (AVAudioSessionRouteChangeReason)
         [note.userInfo[AVAudioSessionRouteChangeReasonKey] unsignedIntegerValue];
 
     os_log_info(kLog, "Audio route changed: reason=%lu", (unsigned long)reason);

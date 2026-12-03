@@ -23,13 +23,13 @@
 #import "ClarihearJSI.h"
 #import "CoreAudioPlayer.h"
 
-#include "../../cpp/jsi/ClarihearHostObject.h"
+#include "../cpp/jsi/ClarihearHostObject.h"
 
 // RCTCxxBridge is the New Architecture cxx bridge.
 // It exposes `runtime` and `callInvoker` for JSI access.
 #import <React/RCTCxxBridgeDelegate.h>
 #import <React/RCTBridge+Private.h>
-#import <ReactCommon/CallInvokerHolder.h>
+#import <ReactCommon/CallInvoker.h>
 #import <jsi/jsi.h>
 
 #import <os/log.h>
