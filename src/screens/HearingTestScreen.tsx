@@ -25,6 +25,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   const [pressed, setPressed] = useState(false);
   const phase = useRef<Phase>('idle');
   const heard = useRef(false);
+  const noHear = useRef(false);
   const falsePos = useRef(0);
   const cancelled = useRef(false);
   const results = useRef({
@@ -40,8 +41,14 @@ export default function HearingTestScreen({onComplete, onCancel}: {
     else if (phase.current === 'wait') falsePos.current++;
   };
 
+  const onNoHear = () => {
+    // "I don't hear it": ends this trial's response window early as a miss.
+    if (!heard.current) noHear.current = true;
+  };
+
   const present = useCallback(async (fi: number, hl: number, ear: 0 | 1, isCatch: boolean) => {
     heard.current = false;
+    noHear.current = false;
     phase.current = 'wait';
     await sleep(rnd(1000, 3000));       // randomised interval (ISO 8253-1)
     if (cancelled.current) return false;
@@ -50,7 +57,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
     if (isCatch) await sleep(TONE_MS);
     else { await playTone(FREQS[fi], hlToDbfs(hl, fi), ear, TONE_MS); await sleep(TONE_MS); }
     phase.current = 'resp';
-    await sleep(1000);
+    for (let t = 0; t < 1000 && !heard.current && !noHear.current; t += 50) await sleep(50);
     phase.current = 'wait';
     if (isCatch) { if (heard.current) falsePos.current++; return false; }
     return heard.current;
@@ -122,9 +129,12 @@ export default function HearingTestScreen({onComplete, onCancel}: {
       </View>
       <View style={s.center}>
         <Pressable onPressIn={onPress} style={[s.big, {borderColor: col}, pressed && {backgroundColor: col + '40', transform: [{scale: 0.96}]}]}>
-          <Text style={s.bigT}>I hear{'\n'}a beep</Text>
+          <Text style={s.bigT}>I hear it</Text>
         </Pressable>
-        <Text style={s.hint}>Stay still and listen</Text>
+        <Pressable onPressIn={onNoHear} style={s.no}>
+          <Text style={s.noT}>I don't hear it</Text>
+        </Pressable>
+        <Text style={s.hint}>Tap when you hear a beep, even a faint one</Text>
       </View>
       <View style={s.foot}><Pressable onPress={onCancel}><Text style={s.link}>Stop test</Text></Pressable></View>
     </SafeAreaView>
@@ -143,8 +153,10 @@ const s = StyleSheet.create({
   step: {color: Colors.textMuted, fontSize: Fonts.sizes.xs, letterSpacing: 2},
   title: {fontSize: Fonts.sizes.xxl, color: Colors.textPrimary, fontFamily: Fonts.bold},
   sub: {fontSize: Fonts.sizes.base, color: Colors.textSecondary, textAlign: 'center', lineHeight: 22},
-  big: {width: 220, height: 220, borderRadius: 110, borderWidth: 3, backgroundColor: Colors.bg2, alignItems: 'center', justifyContent: 'center'},
+  big: {width: 190, height: 190, borderRadius: 95, borderWidth: 3, backgroundColor: Colors.bg2, alignItems: 'center', justifyContent: 'center'},
   bigT: {fontSize: Fonts.sizes.xl, color: Colors.textPrimary, fontFamily: Fonts.bold, textAlign: 'center'},
+  no: {alignSelf: 'stretch', marginHorizontal: Spacing.lg, padding: Spacing.md, borderRadius: Radius.pill, backgroundColor: Colors.bg2, alignItems: 'center'},
+  noT: {color: Colors.textSecondary, fontSize: Fonts.sizes.md, fontFamily: Fonts.medium},
   hint: {color: Colors.textMuted, fontSize: Fonts.sizes.sm},
   foot: {padding: Spacing.lg, gap: Spacing.md, alignItems: 'center'},
   btn: {alignSelf: 'stretch', backgroundColor: Colors.primary, padding: Spacing.md, borderRadius: Radius.pill, alignItems: 'center'},
