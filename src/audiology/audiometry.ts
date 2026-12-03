@@ -6,6 +6,26 @@
 // ============================================================
 import {MIN_HL} from './standards';
 
+/**
+ * Maximum-likelihood refinement (validation finding: the 2-of-ascending rule reads ~4 dB high
+ * against the 50 %-detection point). Fits a logistic psychometric function (slope scale 2.5 dB,
+ * guess 3 %, lapse 3 %: generic literature-style values, not tuned to the simulator) to ALL
+ * presentations, then rounds to the clinical 5 dB grid. Bounded to [rule-10, rule].
+ */
+export function refineThreshold(h: Array<[number, boolean]>, rule: number, maxLevel: number): number {
+  const G = 0.03, L = 0.03, SIG = 2.5;
+  let best = rule, bestLL = -Infinity;
+  for (let th = rule - 10; th <= rule; th += 0.5) {
+    let ll = 0;
+    for (const [lvl, heard] of h) {
+      const p = G + (1 - G - L) / (1 + Math.exp(-(lvl - th) / SIG));
+      ll += Math.log(heard ? p : 1 - p);
+    }
+    if (ll > bestLL + 1e-9) { bestLL = ll; best = th; }
+  }
+  return Math.max(MIN_HL, Math.min(maxLevel, 5 * Math.round(best / 5)));
+}
+
 export class HughsonWestlake {
   level = 40;
   done = false;
@@ -16,12 +36,17 @@ export class HughsonWestlake {
   private everHeard = false;
   private misses = 0;
   private counts: Record<number, number> = {};
+  /** every presentation: [level dB HL, heard] — used by the maximum-likelihood refinement */
+  readonly history: Array<[number, boolean]> = [];
+  /** classic modified-HW result (lowest level with 2 ascending responses) */
+  ruleThreshold = 0;
   constructor(private readonly maxLevel: number, start = 40) {
     this.level = Math.min(start, maxLevel);
   }
 
   record(heard: boolean) {
     this.trials++;
+    this.history.push([this.level, heard]);
     if (heard) {
       this.everHeard = true;
       if (this.ascending) {
@@ -49,7 +74,11 @@ export class HughsonWestlake {
     }
   }
 
-  private finish(th: number) { this.done = true; this.threshold = th; }
+  private finish(th: number) {
+    this.done = true;
+    this.ruleThreshold = th;
+    this.threshold = this.noResponse || th <= MIN_HL ? th : refineThreshold(this.history, th, this.maxLevel);
+  }
 }
 
 /** One frequency/ear run of the procedure. Shared by the UI and the validation harness. */

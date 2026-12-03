@@ -4,11 +4,12 @@ const fs = require('fs');
 const S = require('./build/audiology/standards');
 const A = require('./build/audiology/audiometry');
 const [mode, cal, seed0, out] = [process.argv[2], +process.argv[3], +process.argv[4], process.argv[5]];
-const profiles = JSON.parse(fs.readFileSync('data/profiles.json'));
+const profiles = JSON.parse(fs.readFileSync(process.env.PROFILES || 'data/profiles.json'));
 function rng(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 const gauss = r => Math.sqrt(-2 * Math.log(r() + 1e-12)) * Math.cos(2 * Math.PI * r());
 const MASK = [4, 3, 1, 0, 0, 0];            // assumed ambient-noise masking shift (dB) per band (documented assumption)
-const FREQ_ORDER = [2, 3, 4, 5, 1, 0];      // same order as HearingTestScreen.tsx
+const FREQ_ORDER = [2, 3, 4, 5, 1, 0];
+const ENGINE_START = 30;      // same order as HearingTestScreen.tsx
 function patient(truth, r) {
   let n = 0; const st = {stim: 0};
   return {st, respond(fi, hl) {
