@@ -17,6 +17,7 @@
 // ============================================================
 
 import {NativeModules} from 'react-native';
+import {bridgeCompressor} from './device';
 import type {Audiogram, CompressorParams, EqBand} from './types';
 
 // ── Frequency bands (Hz) for each EQ band index ──────────────
@@ -147,7 +148,7 @@ export function applyAudiogram(audiogram: Audiogram): void {
 export function setCompressorParams(params: CompressorParams): void {
   callSync(
     jsi => jsi.setCompressorParams(params),
-    () => {/* async bridge doesn't have this yet */},
+    () => bridgeCompressor(params),
   );
 }
 

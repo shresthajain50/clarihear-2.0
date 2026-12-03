@@ -8,7 +8,89 @@
 #import "CoreAudioPlayer.h"
 #import "../cpp/AudioEngine.h"
 
-@implementation ClarihearNativeModule
+#import <AVFoundation/AVFoundation.h>
+
+@implementation ClarihearNativeModule {
+    AVAudioEngine     *_toneEngine;
+    AVAudioPlayerNode *_tonePlayer;
+}
+
+// ── Audiometry tone generator ────────────────────────────────
+// Pure tone with 30 ms raised-cosine rise/fall (ISO 8253-1), routed to one ear.
+// levelDbFS: peak level re full scale (<= 0). ear: 0 = left, 1 = right.
+RCT_EXPORT_METHOD(playTone:(float)freqHz
+                  levelDbFS:(float)levelDbFS
+                  ear:(int)ear
+                  durationMs:(float)durationMs
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+    NSError *err = nil;
+    AVAudioSession *session = [AVAudioSession sharedInstance];
+    if (![CoreAudioPlayer shared].isRunning) {
+        [session setCategory:AVAudioSessionCategoryPlayback error:&err];
+        [session setActive:YES error:&err];
+    }
+    const double sr = 48000.0;
+    if (!_toneEngine) {
+        _toneEngine = [[AVAudioEngine alloc] init];
+        _tonePlayer = [[AVAudioPlayerNode alloc] init];
+        [_toneEngine attachNode:_tonePlayer];
+        AVAudioFormat *fmt = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:sr channels:2];
+        [_toneEngine connect:_tonePlayer to:_toneEngine.mainMixerNode format:fmt];
+    }
+    if (!_toneEngine.isRunning) {
+        if (![_toneEngine startAndReturnError:&err]) { reject(@"TONE_FAILED", err.localizedDescription, err); return; }
+    }
+    AVAudioFormat *fmt = [[AVAudioFormat alloc] initStandardFormatWithSampleRate:sr channels:2];
+    AVAudioFrameCount n = (AVAudioFrameCount)(sr * durationMs / 1000.0);
+    AVAudioPCMBuffer *buf = [[AVAudioPCMBuffer alloc] initWithPCMFormat:fmt frameCapacity:n];
+    buf.frameLength = n;
+    const float amp = powf(10.f, MIN(0.f, levelDbFS) / 20.f);
+    const double ramp = sr * 0.030;
+    float *L = buf.floatChannelData[0], *R = buf.floatChannelData[1];
+    for (AVAudioFrameCount i = 0; i < n; ++i) {
+        double env = 1.0;
+        if (i < ramp)          env = 0.5 * (1.0 - cos(M_PI * i / ramp));
+        else if (i > n - ramp) env = 0.5 * (1.0 - cos(M_PI * (n - i) / ramp));
+        float v = amp * (float)(env * sin(2.0 * M_PI * freqHz * i / sr));
+        L[i] = (ear == 0) ? v : 0.f;
+        R[i] = (ear == 1) ? v : 0.f;
+    }
+    [_tonePlayer stop];
+    [_tonePlayer scheduleBuffer:buf completionHandler:nil];
+    [_tonePlayer play];
+    resolve(@YES);
+}
+
+RCT_EXPORT_METHOD(stopTone) {
+    [_tonePlayer stop];
+    [_toneEngine stop];
+}
+
+RCT_EXPORT_METHOD(getOutputVolume:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+    NSError *err = nil;
+    [[AVAudioSession sharedInstance] setActive:YES error:&err];
+    resolve(@([AVAudioSession sharedInstance].outputVolume));
+}
+
+RCT_EXPORT_METHOD(setCompressorParams:(float)thresholdDb ratio:(float)ratio knee:(float)knee
+                  attackMs:(float)attack releaseMs:(float)release makeupDb:(float)makeup) {
+    clarihear::CompressorParams p;
+    p.thresholdDb = thresholdDb; p.ratio = ratio; p.kneeDb = knee;
+    p.attackMs = attack; p.releaseMs = release; p.makeupGainDb = makeup;
+    [CoreAudioPlayer shared].dspEngine->setCompressorParams(p);
+}
+
+RCT_EXPORT_METHOD(saveItem:(NSString *)key value:(NSString *)value) {
+    [[NSUserDefaults standardUserDefaults] setObject:value forKey:key];
+}
+
+RCT_EXPORT_METHOD(loadItem:(NSString *)key
+                  resolver:(RCTPromiseResolveBlock)resolve
+                  rejecter:(RCTPromiseRejectBlock)reject) {
+    resolve([[NSUserDefaults standardUserDefaults] stringForKey:key] ?: [NSNull null]);
+}
 
 // Register this module with the RN bridge under the name "ClarihearAudio"
 RCT_EXPORT_MODULE(ClarihearAudio);
