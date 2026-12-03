@@ -24,6 +24,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
   const [step, setStep] = useState(0);
   const [pressed, setPressed] = useState(false);
   const [noPressed, setNoPressed] = useState(false);
+  const [playing, setPlaying] = useState(false);
   const phase = useRef<Phase>('idle');
   const heard = useRef(false);
   const noHear = useRef(false);
@@ -60,7 +61,12 @@ export default function HearingTestScreen({onComplete, onCancel}: {
     heard.current = false;
     phase.current = 'tone';
     if (isCatch) await sleep(TONE_MS);
-    else { await playTone(FREQS[fi], hlToDbfs(hl, fi), ear, TONE_MS); await sleep(TONE_MS); }
+    else {
+      await playTone(FREQS[fi], hlToDbfs(hl, fi), ear, TONE_MS);
+      setPlaying(true);
+      await sleep(TONE_MS);
+      setPlaying(false);
+    }
     phase.current = 'resp';
     for (let t = 0; t < 1000 && !heard.current && !noHear.current; t += 50) await sleep(50);
     phase.current = 'wait';
@@ -133,6 +139,10 @@ export default function HearingTestScreen({onComplete, onCancel}: {
         </View>
       </View>
       <View style={s.center}>
+        <View style={[s.ind, playing && {backgroundColor: col + '30', borderColor: col}]}>
+          <View style={[s.indDot, playing && {backgroundColor: col}]} />
+          <Text style={[s.indT, playing && {color: col}]}>{playing ? 'Beep playing' : 'No beep'}</Text>
+        </View>
         <Pressable onPressIn={onPress} style={[s.big, {borderColor: col}, pressed && {backgroundColor: col + '40', transform: [{scale: 0.96}]}]}>
           <Text style={s.bigT}>I hear it</Text>
         </Pressable>
@@ -162,6 +172,9 @@ const s = StyleSheet.create({
   bigT: {fontSize: Fonts.sizes.xl, color: Colors.textPrimary, fontFamily: Fonts.bold, textAlign: 'center'},
   no: {alignSelf: 'stretch', marginHorizontal: Spacing.lg, padding: Spacing.md, borderRadius: Radius.pill, backgroundColor: Colors.bg2, alignItems: 'center'},
   noT: {color: Colors.textSecondary, fontSize: Fonts.sizes.md, fontFamily: Fonts.medium},
+  ind: {flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 8, borderRadius: Radius.pill, borderWidth: 1, borderColor: Colors.bg3},
+  indDot: {width: 10, height: 10, borderRadius: 5, backgroundColor: Colors.bg3},
+  indT: {color: Colors.textMuted, fontSize: Fonts.sizes.sm, fontFamily: Fonts.medium},
   hint: {color: Colors.textMuted, fontSize: Fonts.sizes.sm},
   foot: {padding: Spacing.lg, gap: Spacing.md, alignItems: 'center'},
   btn: {alignSelf: 'stretch', backgroundColor: Colors.primary, padding: Spacing.md, borderRadius: Radius.pill, alignItems: 'center'},
