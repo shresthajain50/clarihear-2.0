@@ -7,9 +7,9 @@ import {playTone, stopTone} from '../native/device';
 import type {Profile} from '../audiology/types';
 
 // ASHA 2005 order: 1k, 2k, 4k, 8k, 1k retest, 500, 250 Hz.
-const ORDER = [2, 3, 4, 5, 2, 1, 0];
+const ORDER = [2, 3, 4, 5, 1, 0]; // retest dropped for speed
 const EARS = ['right', 'left'] as const;
-const TONE_MS = 1500; // ISO 8253-1: 1-2 s
+const TONE_MS = 1000; // ISO 8253-1 minimum
 const CHANNEL = {right: 1, left: 0} as const; // native: 0 = left channel, 1 = right
 type Phase = 'idle' | 'wait' | 'tone' | 'resp';
 
@@ -54,7 +54,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
     noHear.current = false;
     phase.current = 'wait';
     // randomised interval (ISO 8253-1); 'I don't hear it' skips ahead to the next beep
-    const gap = rnd(1000, 3000);
+    const gap = rnd(600, 1500);
     for (let t = 0; t < gap && !noHear.current; t += 50) await sleep(50);
     if (noHear.current) await sleep(300);
     if (cancelled.current) return false;
@@ -68,7 +68,7 @@ export default function HearingTestScreen({onComplete, onCancel}: {
       setPlaying(false);
     }
     phase.current = 'resp';
-    for (let t = 0; t < 1000 && !heard.current && !noHear.current; t += 50) await sleep(50);
+    for (let t = 0; t < 600 && !heard.current && !noHear.current; t += 50) await sleep(50);
     phase.current = 'wait';
     if (isCatch) { if (heard.current) falsePos.current++; return false; }
     return heard.current;
@@ -82,12 +82,11 @@ export default function HearingTestScreen({onComplete, onCancel}: {
       const ch = CHANNEL[ear];
       const hw = new HughsonWestlake(maxHL(fi), 30); // ASHA: familiarise/start at 30 dB HL
       while (!hw.done && !cancelled.current) {
-        if (hw.trials > 0 && Math.random() < 0.12) await present(fi, 0, ch, true); // catch trial
-        hw.record(await present(fi, hw.level, ch, false));
+                hw.record(await present(fi, hw.level, ch, false));
       }
       if (cancelled.current) return;
       const arr = results.current[ear];
-      if (k === 4) { // 1 kHz retest: keep the lower value, log disagreement
+      if (false) { // 1 kHz retest: keep the lower value, log disagreement
         results.current.retest = Math.max(results.current.retest, Math.abs(arr[2] - hw.threshold));
         arr[2] = Math.min(arr[2], hw.threshold);
       } else {

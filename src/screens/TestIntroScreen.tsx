@@ -40,7 +40,7 @@ export default function TestIntroScreen({onStart, onBack}: {onStart: () => void;
     <SafeAreaView style={s.root}>
       <View style={s.body}>
         <Text style={s.title}>Hearing test</Text>
-        <Text style={s.sub}>About 8 minutes. You'll hear soft beeps in one ear at a time. Tap the button each time you hear one, even if it's very faint.</Text>
+        <Text style={s.sub}>About 4 minutes. You'll hear soft beeps in one ear at a time. Tap the button each time you hear one, even if it's very faint.</Text>
         {items.map(([e, t, d]) => (
           <View key={t} style={s.row}>
             <Text style={s.emoji}>{e}</Text>
